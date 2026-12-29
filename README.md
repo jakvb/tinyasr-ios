@@ -13,9 +13,9 @@ I played the same recording through a Mac speaker twice, once for each English k
 | Apple Dictation | **Reverse** the feature branch before merging the **pool** |
 | TinyASR | **Rebase** the feature branch before merging the **pull request.** |
 
-[![Ten-second preview comparing the two keyboard transcripts](docs/dictation.gif)](docs/dictation.mp4)
+[![6.4-second preview comparing the two keyboard transcripts](docs/dictation.gif)](docs/dictation.mp4)
 
-[Watch with sound · MP4 · 10 seconds](docs/dictation.mp4)
+[Watch with sound · MP4 · 6.4 seconds](docs/dictation.mp4)
 
 The video pairs the same synthetic voice recording with screenshots from each run. I picked this sentence from an earlier 24-clip comparison using Apple’s DictationTranscriber API and TinyASR. This demo shows one sentence on the actual keyboards. Results can vary with the voice and recording conditions.
 
