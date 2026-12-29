@@ -4,6 +4,16 @@ An independent iPhone app and keyboard for offline dictation in English and Croa
 
 **In v1.4, opening TinyASR starts the microphone automatically** once you grant permission. There’s no five-minute cutoff. The mic stays active in the background until you pause it or iOS interrupts the session.
 
+## Apple Dictation vs. TinyASR
+
+I played the same synthetic voice clip twice on a Mac, once for each keyboard on the same iPhone 14 Pro. Apple Dictation heard “Release” and “pool request.” TinyASR got “Rebase” and “pull request” right.
+
+[![Ten-second preview comparing the two keyboard transcripts](docs/dictation.gif)](docs/dictation.mp4)
+
+[Watch with sound · MP4 · 10 seconds](docs/dictation.mp4)
+
+The video pairs the original audio with screenshots from the two runs. I chose this sentence after comparing 24 clips with Apple’s DictationTranscriber API and TinyASR. Only this sentence was retested with both keyboards.
+
 ## Dictate with the keyboard
 
 1. After [installing the app](#build-on-a-mac), open TinyASR, allow microphone access and choose **English** or **Hrvatski**.
