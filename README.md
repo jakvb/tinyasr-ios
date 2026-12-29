@@ -6,13 +6,18 @@ An independent iPhone app and keyboard for offline dictation in English and Croa
 
 ## Apple Dictation vs. TinyASR
 
-I played the same synthetic voice clip twice on a Mac, once for each keyboard on the same iPhone 14 Pro. Apple Dictation heard “Release” and “pool request.” TinyASR got “Rebase” and “pull request” right.
+I played the same recording through a Mac speaker twice, once for each English keyboard in the Settings search field on an iPhone 14 Pro.
+
+| Keyboard | What it typed |
+| --- | --- |
+| Apple Dictation | **Reverse** the feature branch before merging the **pool** |
+| TinyASR | **Rebase** the feature branch before merging the **pull request.** |
 
 [![Ten-second preview comparing the two keyboard transcripts](docs/dictation.gif)](docs/dictation.mp4)
 
 [Watch with sound · MP4 · 10 seconds](docs/dictation.mp4)
 
-The video pairs the original audio with screenshots from the two runs. I chose this sentence after comparing 24 clips with Apple’s DictationTranscriber API and TinyASR. Only this sentence was retested with both keyboards.
+The video pairs the same synthetic voice recording with screenshots from each run. I picked this sentence from an earlier 24-clip comparison using Apple’s DictationTranscriber API and TinyASR. This demo shows one sentence on the actual keyboards. Results can vary with the voice and recording conditions.
 
 ## Dictate with the keyboard
 
