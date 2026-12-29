@@ -133,19 +133,16 @@ final class Keyboard: UIInputViewController {
     mic.setImage(UIImage(systemName: live ? "stop.fill" : "mic.fill"), for: .normal)
     mic.accessibilityLabel = live ? "Stop and insert" : "Dictate"
     if !ready {
-      status.text =
-        hasFullAccess
-        ? "Open TinyASR and start Keyboard Mode"
-        : "Start Keyboard Mode in TinyASR • Check Full Access"
+      status.text = "Open TinyASR to reconnect"
     } else if waiting {
       status.text = "Finishing…"
     } else if live {
-      status.text = state?.id == id ? "Listening • Tap Stop to insert" : "Starting…"
+      status.text = state?.id == id ? "Listening…" : "Starting…"
     } else if Date() < retryUntil {
       status.text = "No speech detected • Tap the mic to retry"
     } else {
       status.text =
-        "TinyASR  ·  " + (state?.value.uppercased() ?? "") + "  ·  Tap the mic to dictate"
+        "TinyASR  ·  " + (state?.value.uppercased() ?? "")
     }
   }
 }

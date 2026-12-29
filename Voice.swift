@@ -2,92 +2,106 @@ import AVFoundation
 import SwiftUI
 
 @main struct Voice: App {
-  @StateObject var mode = KeyboardMode()
-  @StateObject var recorder = Recorder()
-  @AppStorage("language") var lang = "en"
-  @Environment(\.scenePhase) var phase
-  @State var clearing = false
-  @AppStorage("alwaysReady") var alwaysReady = false
+  @StateObject private var mode = KeyboardMode()
+  @AppStorage("language") private var lang = "en"
+  @AppStorage("micPaused") private var paused = false
+  @Environment(\.scenePhase) private var phase
+  @State private var clearing = false
+  @State private var copied = false
+
+  @MainActor private func connect() async {
+    guard !paused, !mode.active, UIApplication.shared.applicationState == .active else { return }
+    await mode.begin(lang)
+  }
+
   var body: some Scene {
     WindowGroup {
-      VStack(spacing: 20) {
+      VStack(spacing: 16) {
         HStack {
           Text("TinyASR").font(.largeTitle.bold())
           Spacer()
-          Label("On device", systemImage: "lock.fill").font(.caption.bold()).foregroundStyle(.teal)
+          Button {
+            paused = mode.active
+            if paused { mode.end() } else { Task { await connect() } }
+          } label: {
+            Label(
+              mode.active ? "Pause" : paused ? "Resume" : "Reconnect",
+              systemImage: mode.active ? "pause.fill" : "mic.fill")
+          }.disabled(mode.recording || mode.finishing).buttonStyle(.bordered).tint(.teal)
         }
         Picker("Language", selection: $lang) {
           Text("English").tag("en")
           Text("Hrvatski").tag("hr")
-        }.pickerStyle(.segmented).disabled(recorder.busy || recorder.live || mode.active)
-        VStack(spacing: 6) {
-          Toggle("Always Ready", isOn: $alwaysReady).tint(.teal).disabled(mode.active)
+        }.pickerStyle(.segmented).disabled(
+          mode.recording || mode.finishing || !mode.current.isEmpty || (mode.active && !mode.ready)
+        )
+        .onChange(of: lang) { _, _ in
+          mode.end()
+          Task { await connect() }
+        }
+        HStack {
+          Circle().fill(mode.ready ? Color.teal : .secondary).frame(width: 9, height: 9)
+          Text(paused ? "Mic paused" : mode.ready ? "Ready to dictate" : mode.note).font(
+            .subheadline.bold())
+          Spacer()
+        }
+        if mode.active {
           Text(
-            alwaysReady
-              ? "Mic stays on in the background until you stop or iOS interrupts it. Uses more battery."
-              : "Mic stays on for 5 minutes. Idle audio is discarded."
+            "Tap the mic on your TinyASR keyboard. The mic stays on in the background and discards idle audio."
           )
-          .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-          Button(mode.active ? "End Keyboard Mode" : "Start Keyboard Mode") {
-            if mode.active {
-              mode.end()
-            } else {
-              Task { @MainActor in await mode.begin(lang, alwaysReady: alwaysReady) }
-            }
-          }.buttonStyle(.borderedProminent).tint(mode.active ? .red : .teal).disabled(
-            recorder.busy || recorder.live)
-          if !mode.note.isEmpty { Text(mode.note).font(.footnote).multilineTextAlignment(.center) }
+          .font(.footnote).foregroundStyle(.secondary).frame(
+            maxWidth: .infinity, alignment: .leading)
         }
         ScrollViewReader { scroll in
           ScrollView {
-            Text(recorder.text.isEmpty ? "Tap Record and start speaking." : recorder.text).font(
-              .title3
-            )
-            .foregroundStyle(recorder.text.isEmpty ? Color.secondary : .primary).textSelection(
-              .enabled
-            )
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(mode.text.isEmpty ? "Or dictate a note here." : mode.text)
+              .font(.title3).foregroundStyle(mode.text.isEmpty ? Color.secondary : .primary)
+              .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             Color.clear.frame(height: 1).id("end")
-          }.onChange(of: recorder.text) { _, _ in scroll.scrollTo("end") }
+          }.onChange(of: mode.text) { _, _ in
+            copied = false
+            scroll.scrollTo("end")
+          }
         }.padding().background(.quaternary, in: RoundedRectangle(cornerRadius: 18))
         HStack {
-          Button("Clear", systemImage: "trash", role: .destructive) { clearing = true }.disabled(
-            recorder.live || recorder.busy)
+          Button("Clear", systemImage: "trash", role: .destructive) { clearing = true }
           Spacer()
-          Button("Copy", systemImage: "doc.on.doc") {
-            UIPasteboard.general.string = recorder.text
-            if !recorder.live { recorder.status = "Copied" }
+          Button(copied ? "Copied" : "Copy", systemImage: "doc.on.doc") {
+            UIPasteboard.general.string = mode.text
+            copied = true
           }
-        }.disabled(recorder.text.isEmpty).confirmationDialog(
-          "Clear transcript?", isPresented: $clearing
-        ) {
-          Button("Clear transcript", role: .destructive) {
-            recorder.text = ""
-            recorder.status = "Ready"
+        }.disabled(mode.text.isEmpty || mode.recording || mode.finishing)
+          .confirmationDialog("Clear transcript?", isPresented: $clearing) {
+            Button("Clear transcript", role: .destructive) { mode.text = "" }
           }
-        }
-        Text(recorder.status).font(.subheadline).foregroundStyle(.secondary)
         Button {
-          if recorder.live {
-            recorder.stop()
-          } else {
-            Task { @MainActor in await recorder.start(lang) }
-          }
+          if mode.recording { mode.stopNote() } else { mode.startNote() }
         } label: {
           Label(
-            recorder.live ? "Stop" : "Record", systemImage: recorder.live ? "stop.fill" : "mic.fill"
-          ).font(
-            .headline
-          ).frame(maxWidth: .infinity).padding(.vertical, 12)
+            mode.recording ? "Stop" : "Dictate note",
+            systemImage: mode.recording ? "stop.fill" : "mic.fill"
+          )
+          .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 12)
         }.buttonStyle(.borderedProminent).tint(
-          recorder.live ? .red : Color(red: 0, green: 0.42, blue: 0.44)
-        ).disabled(recorder.busy || mode.active)
-      }.padding(22).onChange(of: phase) { _, p in if p == .background { recorder.stop() } }
+          mode.recording ? .red : Color(red: 0, green: 0.42, blue: 0.44)
+        )
+        .disabled(!mode.ready || mode.finishing || !mode.current.isEmpty)
+      }.padding(22)
+        .task { await connect() }
+        .onChange(of: phase) { _, p in
+          if p == .active { Task { await connect() } }
+          if p == .background { mode.stopNote() }
+        }
         .onReceive(
           NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
-        ) { _ in
-          recorder.stop()
-          mode.end()
+        ) { notification in
+          if (notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt)
+            == AVAudioSession.InterruptionType.began.rawValue
+          {
+            mode.end("Mic interrupted.")
+          } else {
+            Task { await connect() }
+          }
         }
     }
   }

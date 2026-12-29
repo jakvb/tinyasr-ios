@@ -13,11 +13,11 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.3</string>
+	<string>1.4</string>
 	<key>CFBundleVersion</key>
-	<string>4</string>
+	<string>5</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Dictate locally. Keyboard mode keeps the microphone active for five minutes or until stopped in Always Ready mode.</string>
+	<string>Dictate on this iPhone. The microphone stays active in the background until paused. Idle audio is discarded.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -29,5 +29,7 @@
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
+	<key>VoiceGroup</key>
+	<string>$(DEVELOPMENT_TEAM).$(APP_ID).voicebridge</string>
 </dict>
 </plist>

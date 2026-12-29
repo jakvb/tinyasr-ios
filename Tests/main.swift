@@ -1,21 +1,12 @@
 import Foundation
 
-let now = ContinuousClock.now
-let timed = SessionLimit(alwaysReady: false, now: now)
-let unlimited = SessionLimit(alwaysReady: true, now: now)
-for t in [0, 1, 299, 300, 301, 3600, 86400] {
-  let at = now.advanced(by: .seconds(t))
-  precondition(timed.remaining(at: at) == max(0, 300 - t))
-  precondition(unlimited.remaining(at: at) == nil)
-  precondition(unlimited.remaining(at: at) != 0)
-}
 let g = Gate()
 precondition(!g.open())
 g.set(true)
 precondition(g.open())
 g.set(false)
 precondition(!g.open())
-print("Session limits and mic gate passed")
+print("Mic gate passed")
 
 let recognizer = try Decoder("en")
 let croatian = try Decoder("hr")

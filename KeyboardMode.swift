@@ -9,21 +9,24 @@ final class KeyboardMode: ObservableObject {
   var timer: Timer?
   var engine: AVAudioEngine?
   var decoder: Decoder?
-  var limit = SessionLimit(alwaysReady: false)
+  @Published var text = ""
+  @Published var ready = false
+  @Published var recording = false
+  @Published var finishing = false
+  var prefix = ""
   var paused = false
-  var current = ""
+  @Published var current = ""
   var language = ""
   // A short-lived heartbeat lets the extension distinguish idle from unavailable.
   var lastBeacon = Date.distantPast
   var resultExpiry = Date.distantPast
-  var finishing = false
   var generation = UUID()
-  func begin(_ lang: String, alwaysReady: Bool) async {
+  func begin(_ lang: String) async {
     guard !active else { return }
     generation = UUID()
     let token = generation
     active = true
-    note = "Preparing keyboard…"
+    note = "Connecting…"
     guard await AVAudioApplication.requestRecordPermission() else {
       end("Allow microphone access in Settings.")
       return
@@ -50,6 +53,7 @@ final class KeyboardMode: ObservableObject {
       engine = audioEngine
       decoder = recognizer
       language = lang
+      let local = localGate
       node.installTap(onBus: 0, bufferSize: 2048, format: inputFormat) { [gate] buffer, _ in
         guard gate.open(), buffer.frameLength > 0,
           let copy = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: buffer.frameLength),
@@ -59,10 +63,18 @@ final class KeyboardMode: ObservableObject {
         for c in 0..<Int(inputFormat.channelCount) {
           destination[c].update(from: source[c], count: Int(copy.frameLength))
         }
-        recognizer.queue.async { _ = recognizer.push(copy, converter, boost: true) }
+        let showPreview = local.open()
+        recognizer.queue.async { [weak self] in
+          let partial = recognizer.push(copy, converter, boost: !showPreview)
+          guard showPreview, let partial else { return }
+          DispatchQueue.main.async { [weak self] in
+            guard let self, self.recording, self.decoder === recognizer else { return }
+            self.text = self.prefix + partial
+          }
+        }
       }
       try audioEngine.start()
-      limit = SessionLimit(alwaysReady: alwaysReady)
+      ready = true
       paused = false
       lastBeacon = .distantPast
       for k in ["cmd", "result", "state", "pulse"] { Box.clear(k) }
@@ -70,15 +82,40 @@ final class KeyboardMode: ObservableObject {
         Task { @MainActor in self?.tick() }
       }
       tick()
-    } catch { end(error.localizedDescription) }
+    } catch { if token == generation { end(error.localizedDescription) } }
   }
 
+  let localGate = Gate()
+  func startNote() {
+    guard ready, current.isEmpty, !finishing, !recording else { return }
+    prefix = text.isEmpty ? "" : text + "\n"
+    recording = true
+    localGate.set(true)
+    gate.set(true)
+  }
+  func stopNote() {
+    guard recording, let recognizer = decoder else { return }
+    gate.set(false)
+    localGate.set(false)
+    recording = false
+    finishing = true
+    let token = generation
+    recognizer.resetSession(language: language, submit: true) { result, ok in
+      guard token == self.generation else { return }
+      self.text = (self.prefix + result).trimmingCharacters(in: .whitespacesAndNewlines)
+      self.finishing = false
+      if !ok { self.end("Tap to reconnect.") }
+    }
+  }
   func end(_ message: String = "") {
     guard active else { return }
     generation = UUID()
     timer?.invalidate()
     timer = nil
     gate.set(false)
+    localGate.set(false)
+    recording = false
+    ready = false
     engine?.stop()
     engine?.inputNode.removeTap(onBus: 0)
     engine = nil
@@ -92,15 +129,14 @@ final class KeyboardMode: ObservableObject {
   }
 
   func tick() {
-    let remaining = limit.remaining()
-    guard let recognizer = decoder, engine?.isRunning == true, remaining != 0 else {
-      end("Keyboard session ended.")
+    guard let recognizer = decoder, engine?.isRunning == true else {
+      end("Mic disconnected.")
       return
     }
     guard UIApplication.shared.isProtectedDataAvailable else {
       gate.set(false)
-      if remaining != nil || !current.isEmpty {
-        end("Keyboard session ended.")
+      if recording || !current.isEmpty {
+        end("Mic disconnected.")
       } else {
         paused = true
       }
@@ -118,13 +154,12 @@ final class KeyboardMode: ObservableObject {
     if Date().timeIntervalSince(lastBeacon) > 0.8 {
       lastBeacon = Date()
       guard Box.put("state", Packet(current, language)) else {
-        end("Keyboard sharing unavailable.")
+        end("Could not connect to the keyboard.")
         return
       }
-      note =
-        (current.isEmpty ? "Keyboard ready" : "Dictating")
-        + (remaining.map { " · \($0)s left" } ?? " · Always Ready")
+      note = "Ready"
     }
+    if recording { return }
     let cmd = Box.get("cmd")
     if cmd != nil { Box.clear("cmd") }
     guard !finishing else { return }
@@ -149,7 +184,7 @@ final class KeyboardMode: ObservableObject {
       recognizer.resetSession(language: language, submit: submit) { text, ready in
         guard token == self.generation else { return }
         guard ready else {
-          self.end("Restart keyboard mode.")
+          self.end("Tap to reconnect.")
           return
         }
         if submit {

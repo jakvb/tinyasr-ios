@@ -17,6 +17,8 @@ struct Packet: Codable {
 enum Box {
   static func query(_ key: String) -> [String: Any] {
     [
+      kSecAttrAccessGroup as String: Bundle.main.object(forInfoDictionaryKey: "VoiceGroup")
+        as? String ?? "",
       kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "tinyvoice.local",
       kSecAttrAccount as String: key,
     ]
