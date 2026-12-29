@@ -1,0 +1,3 @@
+// Override both values in Local.xcconfig for physical device signing.
+APP_ID = org.example.tinyvoice
+#include? "Local.xcconfig"
