@@ -69,7 +69,7 @@ import UIKit
         }
         if mode.active {
           Text(
-            "Tap the mic on your TinyASR keyboard. The mic stays on in the background and discards idle audio. The selected language downloads once (about 30–40 MB) and then works offline."
+            "Tap the mic on your TinyASR keyboard. The mic is active only while you dictate; the app keeps a silent audio session so the keyboard can start it. The selected language downloads once (about 30–40 MB) and then works offline."
           )
           .font(.footnote).foregroundStyle(.secondary).frame(
             maxWidth: .infinity, alignment: .leading)

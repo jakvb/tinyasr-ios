@@ -8,6 +8,7 @@ final class KeyboardMode: ObservableObject {
   let gate = Gate()
   var timer: Timer?
   var engine: AVAudioEngine?
+  var keepAlive: AVAudioPlayer?
   var decoder: Decoder?
   @Published var text = ""
   @Published var ready = false
@@ -26,6 +27,7 @@ final class KeyboardMode: ObservableObject {
   private var restart: Task<Void, Never>?
   private var interrupted = false
   private var enabled = false
+  private var capturing = false
 
   func suspendForInterruption() {
     interrupted = true
@@ -48,13 +50,18 @@ final class KeyboardMode: ObservableObject {
 
   func recover() {
     guard enabled, !interrupted, !language.isEmpty else { return }
+    if active {
+      if ready && (capturing || keepAlive?.isPlaying == true) { return }
+      end()
+    }
     restart?.cancel()
     restart = Task { @MainActor [weak self] in
       for delay in [200, 700, 1800, 4000] {
         try? await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000)
         guard let self, !Task.isCancelled, self.enabled, !self.interrupted else { return }
         if self.active {
-          if self.ready && self.engine?.isRunning != true { self.end() } else { return }
+          if self.ready && (self.capturing || self.keepAlive?.isPlaying == true) { return }
+          self.end()
         }
         await self.begin(self.language, recovering: true)
         if self.ready { return }
@@ -67,7 +74,7 @@ final class KeyboardMode: ObservableObject {
       enabled = true
       interrupted = false
       restart?.cancel()
-      if ready && engine?.isRunning != true { end() }
+      if active { end() }
     }
     guard enabled, !interrupted else { return }
     language = lang
@@ -101,62 +108,14 @@ final class KeyboardMode: ObservableObject {
         end()
         return
       }
-      let a = AVAudioSession.sharedInstance()
-      try a.setCategory(
-        .playAndRecord, mode: .measurement, options: [.mixWithOthers, .defaultToSpeaker])
-      try a.setActive(true)
-      let audioEngine = AVAudioEngine()
-      let node = audioEngine.inputNode
-      let inputFormat = node.outputFormat(forBus: 0)
-      guard inputFormat.channelCount > 0, inputFormat.sampleRate > 0, !inputFormat.isInterleaved,
-        inputFormat.commonFormat == .pcmFormatFloat32,
-        let mono = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1),
-        let converter = AVAudioConverter(from: inputFormat, to: mono)
-      else { throw Failure(message: "Microphone unavailable.") }
-      engine = audioEngine
-      language = lang
-      let target = DecoderTarget()
-      let local = localGate
-      node.installTap(onBus: 0, bufferSize: 2048, format: inputFormat) {
-        [gate, weak self] buffer, _ in
-        guard gate.open(), let recognizer = target.get(), buffer.frameLength > 0,
-          let copy = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: buffer.frameLength),
-          let source = buffer.floatChannelData, let destination = copy.floatChannelData
-        else { return }
-        copy.frameLength = buffer.frameLength
-        for c in 0..<Int(inputFormat.channelCount) {
-          destination[c].update(from: source[c], count: Int(copy.frameLength))
-        }
-        let showPreview = local.open()
-        recognizer.queue.async { [weak self] in
-          let partial = recognizer.push(copy, converter, boost: !showPreview)
-          guard let partial else { return }
-          DispatchQueue.main.async { [weak self] in
-            guard let self, self.decoder === recognizer, !self.finishing else { return }
-            if showPreview && self.recording {
-              self.text = self.prefix + partial
-            } else if !showPreview && !self.current.isEmpty && !partial.isEmpty
-              && self.lastPreview != partial
-            {
-              if Box.put("preview", Packet(self.current, partial)) { self.lastPreview = partial }
-            }
-          }
-        }
-      }
-      // Activate while the app is foregrounded, before model loading can outlast an app switch.
-      try audioEngine.start()
+      // Keep the app reachable in the background without holding the mic.
+      try startKeepAlive()
       let path = modelPath
       let languageCode = lang
       let recognizer = try await Task.detached(priority: .userInitiated) {
         try Decoder(languageCode, modelPath: path)
       }.value
       guard token == generation else { return }
-      guard audioEngine.isRunning else {
-        end("Mic interrupted.")
-        recover()
-        return
-      }
-      target.set(recognizer)
       decoder = recognizer
       ready = true
       paused = false
@@ -170,13 +129,140 @@ final class KeyboardMode: ObservableObject {
     } catch { if token == generation { end(error.localizedDescription) } }
   }
 
+  /// A one-second silent WAV loop keeps the app alive in the background so
+  /// the keyboard can start dictation on demand. No microphone is involved.
+  private func makeSilentPlayer() throws -> AVAudioPlayer {
+    var data = Data()
+    func append32(_ value: UInt32) {
+      var v = value.littleEndian
+      withUnsafeBytes(of: &v) { data.append(contentsOf: $0) }
+    }
+    func append16(_ value: UInt16) {
+      var v = value.littleEndian
+      withUnsafeBytes(of: &v) { data.append(contentsOf: $0) }
+    }
+    let sampleRate: UInt32 = 8000
+    let dataSize = sampleRate * 2
+    data.append(contentsOf: Array("RIFF".utf8))
+    append32(36 + dataSize)
+    data.append(contentsOf: Array("WAVE".utf8))
+    data.append(contentsOf: Array("fmt ".utf8))
+    append32(16)
+    append16(1)
+    append16(1)
+    append32(sampleRate)
+    append32(sampleRate * 2)
+    append16(2)
+    append16(16)
+    data.append(contentsOf: Array("data".utf8))
+    append32(dataSize)
+    data.append(Data(count: Int(dataSize)))
+    let player = try AVAudioPlayer(data: data)
+    player.numberOfLoops = -1
+    player.volume = 0
+    player.prepareToPlay()
+    return player
+  }
+
+  private func startKeepAlive() throws {
+    let session = AVAudioSession.sharedInstance()
+    try? session.setActive(false, options: .notifyOthersOnDeactivation)
+    try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+    try session.setActive(true)
+    if keepAlive == nil { keepAlive = try makeSilentPlayer() }
+    keepAlive?.currentTime = 0
+    keepAlive?.play()
+  }
+
+  /// Starts the microphone and installs the capture tap. Callers set the
+  /// gates they need (keyboard or in-app note) before calling this.
+  private func startMic() throws {
+    guard let recognizer = decoder else { throw Failure(message: "Speech model not loaded.") }
+    keepAlive?.pause()
+    let session = AVAudioSession.sharedInstance()
+    try? session.setActive(false, options: .notifyOthersOnDeactivation)
+    try session.setCategory(
+      .playAndRecord, mode: .measurement, options: [.mixWithOthers, .defaultToSpeaker])
+    try session.setActive(true)
+    let audioEngine = AVAudioEngine()
+    let node = audioEngine.inputNode
+    let inputFormat = node.outputFormat(forBus: 0)
+    guard inputFormat.channelCount > 0, inputFormat.sampleRate > 0, !inputFormat.isInterleaved,
+      inputFormat.commonFormat == .pcmFormatFloat32,
+      let mono = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1),
+      let converter = AVAudioConverter(from: inputFormat, to: mono)
+    else { throw Failure(message: "Microphone unavailable.") }
+    let target = DecoderTarget()
+    target.set(recognizer)
+    let local = localGate
+    node.installTap(onBus: 0, bufferSize: 2048, format: inputFormat) {
+      [gate, weak self] buffer, _ in
+      guard gate.open(), let active = target.get(), buffer.frameLength > 0,
+        let copy = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: buffer.frameLength),
+        let source = buffer.floatChannelData, let destination = copy.floatChannelData
+      else { return }
+      copy.frameLength = buffer.frameLength
+      for c in 0..<Int(inputFormat.channelCount) {
+        destination[c].update(from: source[c], count: Int(copy.frameLength))
+      }
+      let showPreview = local.open()
+      active.queue.async { [weak self] in
+        let partial = active.push(copy, converter, boost: !showPreview)
+        guard let partial else { return }
+        DispatchQueue.main.async { [weak self] in
+          guard let self, self.decoder === active, !self.finishing else { return }
+          if showPreview && self.recording {
+            self.text = self.prefix + partial
+          } else if !showPreview && !self.current.isEmpty && !partial.isEmpty
+            && self.lastPreview != partial
+          {
+            if Box.put("preview", Packet(self.current, partial)) { self.lastPreview = partial }
+          }
+        }
+      }
+    }
+    do {
+      try audioEngine.start()
+    } catch {
+      node.removeTap(onBus: 0)
+      throw error
+    }
+    engine = audioEngine
+    capturing = true
+  }
+
+  /// Stops the microphone immediately and returns to the silent keep-alive
+  /// playback (unless the whole service is ending).
+  private func stopMic(resumeKeepAlive: Bool) {
+    capturing = false
+    gate.set(false)
+    localGate.set(false)
+    engine?.stop()
+    engine?.inputNode.removeTap(onBus: 0)
+    engine = nil
+    guard resumeKeepAlive, active else { return }
+    do {
+      try startKeepAlive()
+    } catch {
+      note = error.localizedDescription
+    }
+  }
+
   let localGate = Gate()
   func startNote() {
-    guard ready, current.isEmpty, !finishing, !recording else { return }
+    guard ready, current.isEmpty, !finishing, !recording, !capturing else { return }
     prefix = text.isEmpty ? "" : text + "\n"
-    recording = true
     localGate.set(true)
     gate.set(true)
+    do {
+      try startMic()
+      recording = true
+    } catch {
+      gate.set(false)
+      localGate.set(false)
+      stopMic(resumeKeepAlive: true)
+      note = error.localizedDescription
+    }
   }
   func stopNote() {
     guard recording, let recognizer = decoder else { return }
@@ -184,6 +270,7 @@ final class KeyboardMode: ObservableObject {
     localGate.set(false)
     recording = false
     finishing = true
+    stopMic(resumeKeepAlive: true)
     let token = generation
     recognizer.resetSession(language: language, submit: true) { result, ok in
       guard token == self.generation else { return }
@@ -197,13 +284,11 @@ final class KeyboardMode: ObservableObject {
     generation = UUID()
     timer?.invalidate()
     timer = nil
-    gate.set(false)
-    localGate.set(false)
+    stopMic(resumeKeepAlive: false)
+    keepAlive?.stop()
+    keepAlive = nil
     recording = false
     ready = false
-    engine?.stop()
-    engine?.inputNode.removeTap(onBus: 0)
-    engine = nil
     decoder = nil
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     for k in ["cmd", "result", "state", "pulse", "preview"] { Box.clear(k) }
@@ -214,7 +299,12 @@ final class KeyboardMode: ObservableObject {
   }
 
   func tick() {
-    guard let recognizer = decoder, engine?.isRunning == true else {
+    guard let recognizer = decoder else {
+      end("Mic disconnected.")
+      recover()
+      return
+    }
+    if capturing && engine?.isRunning != true {
       end("Mic disconnected.")
       recover()
       return
@@ -261,10 +351,17 @@ final class KeyboardMode: ObservableObject {
       if let c = cmd, c.fresh(2), c.value == "start" {
         Box.clear("preview")
         lastPreview = ""
-        current = c.id
         gate.set(true)
-        lastBeacon = .distantPast
-        Box.put("state", Packet(current, language))
+        do {
+          try startMic()
+          current = c.id
+          lastBeacon = .distantPast
+          Box.put("state", Packet(current, language))
+        } catch {
+          stopMic(resumeKeepAlive: true)
+          note = error.localizedDescription
+          Box.put("result", Packet(c.id, ""))
+        }
       }
       return
     }
@@ -273,7 +370,7 @@ final class KeyboardMode: ObservableObject {
     if submit || (cmd?.id == current && cmd?.value == "cancel") || pulse?.id != current
       || pulse?.fresh(3) != true
     {
-      gate.set(false)
+      stopMic(resumeKeepAlive: true)
       finishing = true
       let id = current
       let token = generation

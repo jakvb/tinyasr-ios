@@ -73,11 +73,13 @@ All languages and script variants in the official TinyASR model collection are l
 
 ## Microphone and privacy
 
-**Opening TinyASR starts the microphone automatically** once you grant permission. The microphone stays active in the background between dictations with no five-minute cutoff. This uses battery and shows the iOS microphone indicator. TinyASR discards idle audio.
+**The microphone is active only while you are dictating** — from tapping the mic on the TinyASR keyboard (or **Dictate note**) until you tap **Stop**, cancel, or the keyboard sends no heartbeat. While idle, no audio is captured and the iOS microphone indicator is off.
 
-- **Stop** finishes the current dictation. The mic stays ready for the next one.
-- **Pause** turns off the mic. The app remembers this choice until you tap **Resume**.
-- If the keyboard says **Open TinyASR to start the mic**, open the app. Tap **Resume** if you paused the mic or **Reconnect** if the automatic retries failed.
+To let the keyboard start dictation without opening the app, the app keeps a silent audio session playing in the background. This keeps the app reachable but uses a little battery; **Pause** stops it completely. The app remembers the pause choice until you tap **Resume**.
+
+- **Stop** finishes the current dictation and turns the microphone off.
+- **Pause** stops the background audio keep-alive and turns off listening. The app remembers this choice until you tap **Resume**.
+- If the keyboard says **Open TinyASR to start the mic**, open the app. Tap **Resume** if you paused, or **Reconnect** if the automatic retries failed.
 
 The app and keyboard exchange commands, live previews and temporary transcripts through a device-only keychain group. The keyboard requests deletion after reading a result. The app also requests deletion after 12 seconds or when a session ends. A crash or device lock can delay cleanup.
 
