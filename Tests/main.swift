@@ -22,5 +22,7 @@ for level: Float in [0, 0.001, 0.1, 0.9] {
 let partial = #" [{"type":"partial","open":[{"text":"test"}],"tail":[]}]"#
 let commit = #"[{"type":"commit","words":[{"text":"Hello"},{"text":"!","join":true}]}]"#
 precondition(partial.withCString { recognizer.read($0) } == "test")
+let revision = #" [{"type":"partial","open":[{"text":"Hello"}],"tail":[{"text":"world"}]}]"#
+precondition(revision.withCString { recognizer.read($0) } == "Hello world")
 precondition(commit.withCString { recognizer.read($0) } == "Hello!")
 print("Model loading, gain and transcript events passed")

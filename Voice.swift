@@ -10,7 +10,7 @@ import SwiftUI
   @State private var copied = false
 
   @MainActor private func connect() async {
-    guard !paused, !mode.active, UIApplication.shared.applicationState == .active else { return }
+    guard !paused, UIApplication.shared.applicationState == .active else { return }
     await mode.begin(lang)
   }
 
@@ -22,7 +22,7 @@ import SwiftUI
           Spacer()
           Button {
             paused = mode.active
-            if paused { mode.end() } else { Task { await connect() } }
+            if paused { mode.disable() } else { Task { await connect() } }
           } label: {
             Label(
               mode.active ? "Pause" : paused ? "Resume" : "Reconnect",
@@ -98,10 +98,24 @@ import SwiftUI
           if (notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt)
             == AVAudioSession.InterruptionType.began.rawValue
           {
-            mode.end("Mic interrupted.")
+            mode.suspendForInterruption()
           } else {
-            Task { await connect() }
+            let raw = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            let resume = AVAudioSession.InterruptionOptions(rawValue: raw).contains(.shouldResume)
+            mode.interruptionEnded(resume: resume && !paused)
+            if phase == .active && !paused { Task { await connect() } }
           }
+        }
+        .onReceive(
+          NotificationCenter.default.publisher(
+            for: AVAudioSession.mediaServicesWereResetNotification)
+        ) { _ in
+          mode.end()
+          if !paused { mode.recover() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .AVAudioEngineConfigurationChange)) {
+          _ in
+          if mode.ready && !paused { mode.recover() }
         }
     }
   }

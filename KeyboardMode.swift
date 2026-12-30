@@ -21,20 +21,69 @@ final class KeyboardMode: ObservableObject {
   var lastBeacon = Date.distantPast
   var resultExpiry = Date.distantPast
   var generation = UUID()
-  func begin(_ lang: String) async {
+  private var lastPreview = ""
+  private var lostSince: Date?
+  private var restart: Task<Void, Never>?
+  private var interrupted = false
+  private var enabled = false
+
+  func suspendForInterruption() {
+    interrupted = true
+    restart?.cancel()
+    end("Mic interrupted.")
+  }
+
+  func interruptionEnded(resume: Bool) {
+    interrupted = false
+    if resume { recover() }
+  }
+
+  func disable() {
+    enabled = false
+    interrupted = false
+    restart?.cancel()
+    end("Mic paused")
+    Box.put("state", Packet("paused", ""))
+  }
+
+  func recover() {
+    guard enabled, !interrupted, !language.isEmpty else { return }
+    restart?.cancel()
+    restart = Task { @MainActor [weak self] in
+      for delay in [200, 700, 1800, 4000] {
+        try? await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000)
+        guard let self, !Task.isCancelled, self.enabled, !self.interrupted else { return }
+        if self.active {
+          if self.ready && self.engine?.isRunning != true { self.end() } else { return }
+        }
+        await self.begin(self.language, recovering: true)
+        if self.ready { return }
+      }
+    }
+  }
+
+  func begin(_ lang: String, recovering: Bool = false) async {
+    if !recovering {
+      enabled = true
+      interrupted = false
+      restart?.cancel()
+      if ready && engine?.isRunning != true { end() }
+    }
+    guard enabled, !interrupted else { return }
+    language = lang
     guard !active else { return }
     generation = UUID()
     let token = generation
     active = true
     note = "Connecting…"
-    guard await AVAudioApplication.requestRecordPermission() else {
+    let granted = await AVAudioApplication.requestRecordPermission()
+    guard token == generation else { return }
+    guard granted else {
       end("Allow microphone access in Settings.")
       return
     }
     do {
-      let recognizer = try await Task.detached(priority: .userInitiated) { try Decoder(lang) }.value
-      guard token == generation else { return }
-      guard UIApplication.shared.applicationState == .active else {
+      guard recovering || UIApplication.shared.applicationState == .active else {
         end()
         return
       }
@@ -51,11 +100,12 @@ final class KeyboardMode: ObservableObject {
         let converter = AVAudioConverter(from: inputFormat, to: mono)
       else { throw Failure(message: "Microphone unavailable.") }
       engine = audioEngine
-      decoder = recognizer
       language = lang
+      let target = DecoderTarget()
       let local = localGate
-      node.installTap(onBus: 0, bufferSize: 2048, format: inputFormat) { [gate] buffer, _ in
-        guard gate.open(), buffer.frameLength > 0,
+      node.installTap(onBus: 0, bufferSize: 2048, format: inputFormat) {
+        [gate, weak self] buffer, _ in
+        guard gate.open(), let recognizer = target.get(), buffer.frameLength > 0,
           let copy = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: buffer.frameLength),
           let source = buffer.floatChannelData, let destination = copy.floatChannelData
         else { return }
@@ -66,18 +116,35 @@ final class KeyboardMode: ObservableObject {
         let showPreview = local.open()
         recognizer.queue.async { [weak self] in
           let partial = recognizer.push(copy, converter, boost: !showPreview)
-          guard showPreview, let partial else { return }
+          guard let partial else { return }
           DispatchQueue.main.async { [weak self] in
-            guard let self, self.recording, self.decoder === recognizer else { return }
-            self.text = self.prefix + partial
+            guard let self, self.decoder === recognizer, !self.finishing else { return }
+            if showPreview && self.recording {
+              self.text = self.prefix + partial
+            } else if !showPreview && !self.current.isEmpty && !partial.isEmpty
+              && self.lastPreview != partial
+            {
+              if Box.put("preview", Packet(self.current, partial)) { self.lastPreview = partial }
+            }
           }
         }
       }
+      // Activate while the app is foregrounded, before model loading can outlast an app switch.
       try audioEngine.start()
+      let recognizer = try await Task.detached(priority: .userInitiated) { try Decoder(lang) }.value
+      guard token == generation else { return }
+      guard audioEngine.isRunning else {
+        end("Mic interrupted.")
+        recover()
+        return
+      }
+      target.set(recognizer)
+      decoder = recognizer
       ready = true
       paused = false
+      lostSince = nil
       lastBeacon = .distantPast
-      for k in ["cmd", "result", "state", "pulse"] { Box.clear(k) }
+      for k in ["cmd", "result", "state", "pulse", "preview"] { Box.clear(k) }
       timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
         Task { @MainActor in self?.tick() }
       }
@@ -121,7 +188,7 @@ final class KeyboardMode: ObservableObject {
     engine = nil
     decoder = nil
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-    for k in ["cmd", "result", "state", "pulse"] { Box.clear(k) }
+    for k in ["cmd", "result", "state", "pulse", "preview"] { Box.clear(k) }
     current = ""
     active = false
     finishing = false
@@ -131,12 +198,14 @@ final class KeyboardMode: ObservableObject {
   func tick() {
     guard let recognizer = decoder, engine?.isRunning == true else {
       end("Mic disconnected.")
+      recover()
       return
     }
     guard UIApplication.shared.isProtectedDataAvailable else {
       gate.set(false)
       if recording || !current.isEmpty {
         end("Mic disconnected.")
+        recover()
       } else {
         paused = true
       }
@@ -144,8 +213,9 @@ final class KeyboardMode: ObservableObject {
     }
     if paused {
       paused = false
+      lostSince = nil
       lastBeacon = .distantPast
-      for key in ["cmd", "result", "pulse"] { Box.clear(key) }
+      for key in ["cmd", "result", "pulse", "preview"] { Box.clear(key) }
     }
     if resultExpiry < Date(), resultExpiry != .distantPast {
       Box.clear("result")
@@ -154,9 +224,15 @@ final class KeyboardMode: ObservableObject {
     if Date().timeIntervalSince(lastBeacon) > 0.8 {
       lastBeacon = Date()
       guard Box.put("state", Packet(current, language)) else {
-        end("Could not connect to the keyboard.")
+        if lostSince == nil { lostSince = Date() }
+        lastBeacon = .distantPast
+        if let lostSince, Date().timeIntervalSince(lostSince) > 3 {
+          end("Keyboard unavailable.")
+          recover()
+        }
         return
       }
+      lostSince = nil
       note = "Ready"
     }
     if recording { return }
@@ -165,6 +241,8 @@ final class KeyboardMode: ObservableObject {
     guard !finishing else { return }
     if current.isEmpty {
       if let c = cmd, c.fresh(2), c.value == "start" {
+        Box.clear("preview")
+        lastPreview = ""
         current = c.id
         gate.set(true)
         lastBeacon = .distantPast
@@ -181,14 +259,17 @@ final class KeyboardMode: ObservableObject {
       finishing = true
       let id = current
       let token = generation
+      let fallback = lastPreview
       recognizer.resetSession(language: language, submit: submit) { text, ready in
         guard token == self.generation else { return }
         guard ready else {
           self.end("Tap to reconnect.")
           return
         }
+        Box.clear("preview")
+        self.lastPreview = ""
         if submit {
-          Box.put("result", Packet(id, text))
+          Box.put("result", Packet(id, text.isEmpty ? fallback : text))
           self.resultExpiry = Date().addingTimeInterval(12)
         }
         self.current = ""
@@ -196,5 +277,20 @@ final class KeyboardMode: ObservableObject {
         self.lastBeacon = .distantPast
       }
     }
+  }
+}
+
+private final class DecoderTarget {
+  private let lock = NSLock()
+  private var decoder: Decoder?
+  func set(_ value: Decoder) {
+    lock.lock()
+    decoder = value
+    lock.unlock()
+  }
+  func get() -> Decoder? {
+    lock.lock()
+    defer { lock.unlock() }
+    return decoder
   }
 }

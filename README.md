@@ -1,8 +1,15 @@
 # TinyASR for iOS — Offline dictation keyboard
 
-TinyASR is an open-source AI dictation keyboard for iPhone. Dictate into a text field or follow a live transcript in the app. [TinyASR](https://github.com/dkaraush/tinyasr) processes speech entirely on your phone, so you can dictate offline without a subscription or API key.
+TinyASR is an open-source AI dictation keyboard for iPhone. See words appear as you speak, in the active text field or in the app. [TinyASR](https://github.com/dkaraush/tinyasr) processes speech entirely on your phone, so you can dictate offline without a subscription or API key.
 
 [Watch the 6.4-second demo with sound](docs/dictation.mp4) · [Build on a Mac](#build-on-a-mac) · [Set up the keyboard](#set-up-the-keyboard) · [Privacy](#microphone-and-privacy)
+
+## What’s new in v1.5
+
+- **Real-time dictation.** The keyboard updates your text as you speak. Early guesses can change as TinyASR hears more of the sentence. Tap **Stop** to finalize it. You can also follow the live preview above the keys.
+- **Reconnection fixes.** The app starts the mic before loading the speech model, so you can switch apps sooner. It retries brief connection failures and tries to resume after audio interruptions when iOS allows it.
+
+If you force-close TinyASR, reopen it and wait for **Ready to dictate**. If iOS switched back to Apple’s keyboard, hold the globe key and select **TinyASR** again.
 
 ## Apple Dictation vs. TinyASR
 
@@ -13,7 +20,7 @@ TinyASR is an open-source AI dictation keyboard for iPhone. Dictate into a text 
 | Apple Dictation | **Reverse** the feature branch before merging the **pool** |
 | TinyASR | **Rebase** the feature branch before merging the **pull request.** |
 
-I played the same synthetic voice recording twice through a Mac speaker. Each English keyboard entered text into the same Settings search field on an iPhone 14 Pro. The video pairs the recording with screenshots from those two runs.
+I played the same synthetic voice recording twice through a Mac speaker. Each English keyboard entered text into the same Settings search field on an iPhone 14 Pro. The video uses screenshots from those two v1.4 runs. It shows the final transcripts, before v1.5 added live updates.
 
 I chose this sentence because it showed a clear difference in an [earlier test](#how-the-24-clip-test-worked). Only this sentence was retested with both keyboards.
 
@@ -48,7 +55,7 @@ You’ll need a physical iPhone running iOS 17 or newer, a Mac with Xcode 16 or 
 1. Open **TinyASR**, allow microphone access and choose your language.
 2. Go to **Settings → General → Keyboard → Keyboards → Add New Keyboard** and choose **TinyASR**.
 3. Open a blank note. Hold the globe key and select **TinyASR**.
-4. Tap the mic at the bottom right of the TinyASR keyboard. When it says **Listening…**, speak. Tap **Stop** to insert the text.
+4. Tap the mic at the bottom right of the TinyASR keyboard. Start speaking when you see **Listening…**. Tap **Stop** when you’re done.
 
 The mic on Apple’s keyboard still starts Apple Dictation. Some apps and secure fields disable third-party keyboards.
 
@@ -61,13 +68,13 @@ To dictate inside the app, tap **Dictate note**. Tap **Stop** to finish, then **
 
 ## Microphone and privacy
 
-**Opening TinyASR starts the microphone automatically** once you grant permission. In v1.4, the microphone stays active in the background between dictations with no five-minute cutoff. This uses battery and shows the iOS microphone indicator. TinyASR discards idle audio.
+**Opening TinyASR starts the microphone automatically** once you grant permission. The microphone stays active in the background between dictations with no five-minute cutoff. This uses battery and shows the iOS microphone indicator. TinyASR discards idle audio.
 
 - **Stop** finishes the current dictation. The mic stays ready for the next one.
 - **Pause** turns off the mic. The app remembers this choice until you tap **Resume**.
-- **Open TinyASR to reconnect** means the keyboard can’t reach the app. Reopen TinyASR and tap **Reconnect** or **Resume** if needed. Return to your text field when you see **Ready to dictate**.
+- If the keyboard says **Open TinyASR to start the mic**, open the app. Tap **Resume** if you paused the mic or **Reconnect** if the automatic retries failed.
 
-The app and keyboard exchange commands and temporary transcripts through a device-only keychain group. The keyboard requests deletion after reading a result. The app also requests deletion after 12 seconds or when a session ends. A crash or device lock can delay cleanup.
+The app and keyboard exchange commands, live previews and temporary transcripts through a device-only keychain group. The keyboard requests deletion after reading a result. The app also requests deletion after 12 seconds or when a session ends. A crash or device lock can delay cleanup.
 
 The keyboard supports **Allow Full Access**, which grants network capability. The keyboard code uses neither the network nor the clipboard. The app writes to the clipboard when you tap **Copy**.
 
@@ -89,7 +96,9 @@ The clips used one synthetic US English voice and deliberately difficult phrases
 
 Run `./test.sh` after `./prepare.sh`. It checks microphone gating, model loading, gain limits and transcript updates on the Mac, then builds both iOS targets without signing.
 
-For a device check, dictate into a blank note. Leave TinyASR in the background for more than five minutes and dictate again. Each sentence should appear once. Tap **Pause**, reopen the app and check that the mic stays off until you tap **Resume**.
+The v1.5 keyboard extension passed cross-app tests in the iPhone 14 Pro simulator on iOS 26.5. Text appeared in Settings search before Stop, including after five minutes in the background. The tests also covered Pause, Resume and reconnecting after reopening the app. These changes still need verification on a physical iPhone.
+
+For a device check, dictate into a blank note. Leave TinyASR in the background for more than five minutes and dictate again. Check that words appear before you hit Stop, that revisions replace earlier words, and that each sentence appears once. Tap **Pause**, reopen the app and check that the mic stays off until you tap **Resume**.
 
 ## License
 

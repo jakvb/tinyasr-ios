@@ -7,6 +7,11 @@ final class Keyboard: UIInputViewController {
   var doc: UUID?
   var retryUntil = Date.distantPast
   var since = Date(), lastPulse = Date.distantPast
+  private var draft = ""
+  private var staleSince: Date?
+  private var lastState: Packet?
+  private var canMark = false
+  private var leading = ""
   var buttons = [UIButton]()
   override func viewDidLoad() {
     super.viewDidLoad()
@@ -25,7 +30,7 @@ final class Keyboard: UIInputViewController {
     ])
     status.textAlignment = .center
     status.font = .systemFont(ofSize: 14, weight: .medium)
-    status.adjustsFontSizeToFitWidth = true
+    status.lineBreakMode = .byTruncatingHead
     stack.addArrangedSubview(status)
     for keys in ["qwertyuiop", "asdfghjkl", "zxcvbnm⌫", "🌐,. ⏎🎙"] {
       let row = UIStackView()
@@ -66,7 +71,7 @@ final class Keyboard: UIInputViewController {
   override func viewDidAppear(_ animated: Bool) {
     super.viewDidAppear(animated)
     timer?.invalidate()
-    timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+    timer = Timer.scheduledTimer(withTimeInterval: 0.12, repeats: true) { [weak self] _ in
       self?.refresh()
     }
     refresh()
@@ -77,7 +82,30 @@ final class Keyboard: UIInputViewController {
     super.viewWillDisappear(animated)
   }
 
+  // Marked text is owned by the host. Never backspace through existing content.
+  private func preview(_ text: String) {
+    guard doc == textDocumentProxy.documentIdentifier, !text.isEmpty, draft != text else { return }
+    draft = text
+    guard canMark else { return }
+    let value = leading + text
+    textDocumentProxy.setMarkedText(
+      value, selectedRange: NSRange(location: value.utf16.count, length: 0))
+  }
+  private func finish(_ value: String) {
+    guard doc == textDocumentProxy.documentIdentifier else { return }
+    if !draft.isEmpty && canMark {
+      preview(value)
+      textDocumentProxy.unmarkText()
+    } else if !value.isEmpty {
+      textDocumentProxy.insertText(leading + value)
+    }
+    draft = ""
+  }
   func cancel() {
+    if canMark && !draft.isEmpty && doc == textDocumentProxy.documentIdentifier {
+      textDocumentProxy.unmarkText()
+    }
+    draft = ""
     if !id.isEmpty { Box.put("cmd", Packet(id, "cancel")) }
     id = ""
     waiting = false
@@ -86,13 +114,20 @@ final class Keyboard: UIInputViewController {
   @objc func toggle() {
     if waiting { return }
     if id.isEmpty {
-      guard Box.get("state")?.fresh(3) == true else {
+      guard let session = Box.get("state"), session.fresh(5), session.id.isEmpty else {
         refresh()
         return
       }
       retryUntil = .distantPast
       id = UUID().uuidString
       doc = textDocumentProxy.documentIdentifier
+      canMark = (textDocumentProxy.selectedText ?? "").isEmpty
+      leading = ""
+      if canMark, let last = textDocumentProxy.documentContextBeforeInput?.last,
+        last.isLetter || last.isNumber || ".!?".contains(last)
+      {
+        leading = " "
+      }
       Box.put("pulse", Packet(id, "active"))
       Box.put("cmd", Packet(id, "start"))
     } else {
@@ -104,19 +139,21 @@ final class Keyboard: UIInputViewController {
   }
 
   func refresh() {
-    let state = Box.get("state")
-    let ready = state?.fresh(3) == true
+    if let s = Box.get("state") { lastState = s }
+    let state = lastState
+    let paused = state?.id == "paused"
+    let ready = !paused && state?.fresh(5) == true
+    if ready { staleSince = nil } else if staleSince == nil { staleSince = Date() }
     if !id.isEmpty {
       if doc != textDocumentProxy.documentIdentifier || !ready {
         cancel()
       } else if waiting, let result = Box.get("result"), result.id == id, result.fresh(12) {
         Box.clear("result")
+        finish(result.value)
         id = ""
         waiting = false
         doc = nil
-        if !result.value.isEmpty {
-          textDocumentProxy.insertText(result.value)
-        } else {
+        if result.value.isEmpty {
           retryUntil = Date().addingTimeInterval(4)
         }
       } else if (waiting || state?.id != id) && Date().timeIntervalSince(since) > 10 {
@@ -127,17 +164,26 @@ final class Keyboard: UIInputViewController {
       }
     }
     let live = !id.isEmpty
+    if live, let partial = Box.get("preview"), partial.id == id, partial.fresh(12) {
+      preview(partial.value)
+    }
     buttons.forEach { $0.isEnabled = !live }
     mic.isEnabled = ready && !waiting && (live || state?.id == "")
     mic.backgroundColor = live ? .systemRed : (ready ? .systemTeal : .systemGray)
     mic.setImage(UIImage(systemName: live ? "stop.fill" : "mic.fill"), for: .normal)
     mic.accessibilityLabel = live ? "Stop and insert" : "Dictate"
     if !ready {
-      status.text = "Open TinyASR to reconnect"
+      if paused {
+        status.text = "Paused • Resume in TinyASR"
+      } else if let staleSince, Date().timeIntervalSince(staleSince) < 1.5 {
+        status.text = "Connecting…"
+      } else {
+        status.text = "Open TinyASR to start the mic"
+      }
     } else if waiting {
       status.text = "Finishing…"
     } else if live {
-      status.text = state?.id == id ? "Listening…" : "Starting…"
+      status.text = !draft.isEmpty ? draft : (state?.id == id ? "Listening…" : "Starting…")
     } else if Date() < retryUntil {
       status.text = "No speech detected • Tap the mic to retry"
     } else {
