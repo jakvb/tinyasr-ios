@@ -1,5 +1,21 @@
 import Foundation
 
+let dir = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "."
+
+// Language catalog: every code unique, every pack has a download size and a
+// catalog entry, and the selected language maps to a known pack.
+precondition(TinyLanguageCatalog.languages.count >= 90)
+let codes = TinyLanguageCatalog.languages.map(\.code)
+precondition(Set(codes).count == codes.count)
+precondition(TinyLanguageCatalog.byCode["sk"]?.pack == "pl-cs-sk")
+precondition(TinyLanguageCatalog.byCode["en"] != nil)
+precondition(TinyLanguageCatalog.byCode["zh-Hant"]?.pack == "zh")
+for language in TinyLanguageCatalog.languages {
+  precondition(TinyLanguageCatalog.packBytes[language.pack] != nil, "missing size for \(language.pack)")
+  precondition(!language.nativeName.isEmpty && !language.englishName.isEmpty)
+}
+print("Language catalog passed (\(codes.count) languages)")
+
 let g = Gate()
 precondition(!g.open())
 g.set(true)
@@ -8,9 +24,11 @@ g.set(false)
 precondition(!g.open())
 print("Mic gate passed")
 
-let recognizer = try Decoder("en")
-let croatian = try Decoder("hr")
-precondition(croatian.stream != nil)
+let vad = "\(dir)/vad.onnx"
+let model = "\(dir)/sk.tzf"
+let recognizer = try Decoder("sk", modelPath: model, vadPath: vad)
+let czech = try Decoder("cs", modelPath: model, vadPath: vad)
+precondition(czech.stream != nil)
 for level: Float in [0, 0.001, 0.1, 0.9] {
   recognizer.envelope = 0
   var samples = [level, -level]

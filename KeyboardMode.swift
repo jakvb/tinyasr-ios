@@ -82,6 +82,20 @@ final class KeyboardMode: ObservableObject {
       end("Allow microphone access in Settings.")
       return
     }
+    let entry = TinyLanguageCatalog.language(lang)
+    if !ModelStore.isInstalled(entry.pack) {
+      note = "Downloading \(entry.englishName) (\(entry.sizeText))…"
+      do {
+        _ = try await ModelStore.shared.ensure(entry.pack)
+      } catch {
+        guard token == generation else { return }
+        end("Download failed: \(error.localizedDescription)")
+        return
+      }
+      guard token == generation else { return }
+      note = "Connecting…"
+    }
+    let modelPath = ModelStore.modelURL(forPack: entry.pack).path
     do {
       guard recovering || UIApplication.shared.applicationState == .active else {
         end()
@@ -131,7 +145,11 @@ final class KeyboardMode: ObservableObject {
       }
       // Activate while the app is foregrounded, before model loading can outlast an app switch.
       try audioEngine.start()
-      let recognizer = try await Task.detached(priority: .userInitiated) { try Decoder(lang) }.value
+      let path = modelPath
+      let languageCode = lang
+      let recognizer = try await Task.detached(priority: .userInitiated) {
+        try Decoder(languageCode, modelPath: path)
+      }.value
       guard token == generation else { return }
       guard audioEngine.isRunning else {
         end("Mic interrupted.")

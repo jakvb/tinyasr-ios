@@ -10,13 +10,14 @@
 		039E44A0E1F121D5890A7A92 /* KeyboardMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6789A7C3A778219A5656DF45 /* KeyboardMode.swift */; };
 		12DE9C3BA16BED7750A6DEFB /* Dictate.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 4EF73B4B1987F32493546F2D /* Dictate.appex */; };
 		182EE50451728A4DEBB393B8 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 0D7CED7B3A23B63E2212EB5A /* LICENSE */; };
-		4C0B8A63CACB2F41BB0A5484 /* en.tzf in Resources */ = {isa = PBXBuildFile; fileRef = 1AF321800261EBD108132CC4 /* en.tzf */; };
 		516AEAC8B2CCFD18F49698AB /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D9FC1CA199A3F678B65E009 /* Session.swift */; };
+		BB0000000000000000000001 /* TinyASRModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000001 /* TinyASRModels.swift */; };
+		BB0000000000000000000002 /* ModelStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000002 /* ModelStore.swift */; };
+		BB0000000000000000000003 /* LanguagePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000003 /* LanguagePicker.swift */; };
 		995E317A2AFB3DB3FB91DEAF /* vad.onnx in Resources */ = {isa = PBXBuildFile; fileRef = F5D974D8F7279F05B87C4A82 /* vad.onnx */; };
 		99B0968211E8FBCA59EAF357 /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB01D1AEEAEABEF77917E690 /* Recorder.swift */; };
 		AAE594C87E866656E27389C0 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5F6D3CF99ED797C75B38A8EF /* Foundation.framework */; };
 		ABE68E2DC34A233E26FB23BF /* Voice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99BB12B24FE938F344D2D1D0 /* Voice.swift */; };
-		B0FF074A9DE91777B1D9C118 /* hr.tzf in Resources */ = {isa = PBXBuildFile; fileRef = 9AAF5FFDAEF57C30DA7FE044 /* hr.tzf */; };
 		B8744DFAF53B4F8FA55CFC1F /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5F6D3CF99ED797C75B38A8EF /* Foundation.framework */; };
 		DA059E92B1AD70F2F548A9AB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3E37CAFBD5D2BCC57C052041 /* Assets.xcassets */; };
 		EA5DBA083B666C81F331FED4 /* Shared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 284DC446B7E83864ED69A909 /* Shared.swift */; };
@@ -52,7 +53,9 @@
 /* Begin PBXFileReference section */
 		0D7CED7B3A23B63E2212EB5A /* LICENSE */ = {isa = PBXFileReference; includeInIndex = 1; path = LICENSE; sourceTree = "<group>"; };
 		19707695C706A5442FCA7AFA /* TinyVoice.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TinyVoice.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		1AF321800261EBD108132CC4 /* en.tzf */ = {isa = PBXFileReference; includeInIndex = 1; path = en.tzf; sourceTree = "<group>"; };
+		AA0000000000000000000001 /* TinyASRModels.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TinyASRModels.swift; sourceTree = "<group>"; };
+		AA0000000000000000000002 /* ModelStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ModelStore.swift; sourceTree = "<group>"; };
+		AA0000000000000000000003 /* LanguagePicker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LanguagePicker.swift; sourceTree = "<group>"; };
 		284DC446B7E83864ED69A909 /* Shared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Shared.swift; sourceTree = "<group>"; };
 		2D9FC1CA199A3F678B65E009 /* Session.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
 		3E37CAFBD5D2BCC57C052041 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -63,7 +66,6 @@
 		75317CDC5C2549888AFB047F /* Config.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 		93E7EF4C8D05C01FA8DC4257 /* Keyboard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Keyboard.swift; sourceTree = "<group>"; };
 		99BB12B24FE938F344D2D1D0 /* Voice.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Voice.swift; sourceTree = "<group>"; };
-		9AAF5FFDAEF57C30DA7FE044 /* hr.tzf */ = {isa = PBXFileReference; includeInIndex = 1; path = hr.tzf; sourceTree = "<group>"; };
 		EB01D1AEEAEABEF77917E690 /* Recorder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Recorder.swift; sourceTree = "<group>"; };
 		F5D974D8F7279F05B87C4A82 /* vad.onnx */ = {isa = PBXFileReference; includeInIndex = 1; path = vad.onnx; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -105,12 +107,13 @@
 				99BB12B24FE938F344D2D1D0 /* Voice.swift */,
 				EB01D1AEEAEABEF77917E690 /* Recorder.swift */,
 				6A9E49839E1D6D121EF1A312 /* Decoder.swift */,
+				AA0000000000000000000001 /* TinyASRModels.swift */,
+				AA0000000000000000000002 /* ModelStore.swift */,
+				AA0000000000000000000003 /* LanguagePicker.swift */,
 				6789A7C3A778219A5656DF45 /* KeyboardMode.swift */,
 				2D9FC1CA199A3F678B65E009 /* Session.swift */,
 				F5D974D8F7279F05B87C4A82 /* vad.onnx */,
 				3E37CAFBD5D2BCC57C052041 /* Assets.xcassets */,
-				1AF321800261EBD108132CC4 /* en.tzf */,
-				9AAF5FFDAEF57C30DA7FE044 /* hr.tzf */,
 				0D7CED7B3A23B63E2212EB5A /* LICENSE */,
 				93E7EF4C8D05C01FA8DC4257 /* Keyboard.swift */,
 				284DC446B7E83864ED69A909 /* Shared.swift */,
@@ -210,8 +213,6 @@
 			files = (
 				995E317A2AFB3DB3FB91DEAF /* vad.onnx in Resources */,
 				DA059E92B1AD70F2F548A9AB /* Assets.xcassets in Resources */,
-				4C0B8A63CACB2F41BB0A5484 /* en.tzf in Resources */,
-				B0FF074A9DE91777B1D9C118 /* hr.tzf in Resources */,
 				182EE50451728A4DEBB393B8 /* LICENSE in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -242,6 +243,9 @@
 				ABE68E2DC34A233E26FB23BF /* Voice.swift in Sources */,
 				99B0968211E8FBCA59EAF357 /* Recorder.swift in Sources */,
 				FDE60386BAEB355BBDAD533F /* Decoder.swift in Sources */,
+				BB0000000000000000000001 /* TinyASRModels.swift in Sources */,
+				BB0000000000000000000002 /* ModelStore.swift in Sources */,
+				BB0000000000000000000003 /* LanguagePicker.swift in Sources */,
 				039E44A0E1F121D5890A7A92 /* KeyboardMode.swift in Sources */,
 				516AEAC8B2CCFD18F49698AB /* Session.swift in Sources */,
 				EA5DBA083B666C81F331FED4 /* Shared.swift in Sources */,

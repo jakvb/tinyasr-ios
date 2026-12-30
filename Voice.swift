@@ -1,17 +1,25 @@
 import AVFoundation
 import SwiftUI
+import UIKit
 
 @main struct Voice: App {
   @StateObject private var mode = KeyboardMode()
-  @AppStorage("language") private var lang = "en"
+  @AppStorage("language") private var lang = TinyLanguageCatalog.defaultCode
   @AppStorage("micPaused") private var paused = false
   @Environment(\.scenePhase) private var phase
   @State private var clearing = false
   @State private var copied = false
+  @State private var showingLanguages = false
+
+  private var selected: TinyLanguage { TinyLanguageCatalog.language(lang) }
 
   @MainActor private func connect() async {
     guard !paused, UIApplication.shared.applicationState == .active else { return }
     await mode.begin(lang)
+  }
+
+  private var languageLocked: Bool {
+    mode.recording || mode.finishing || !mode.current.isEmpty || (mode.active && !mode.ready)
   }
 
   var body: some Scene {
@@ -26,28 +34,42 @@ import SwiftUI
           } label: {
             Label(
               mode.active ? "Pause" : paused ? "Resume" : "Reconnect",
-              systemImage: mode.active ? "pause.fill" : "mic.fill")
+              systemImage: mode.active ? "pause.fill" : "mic.fill"
+            )
           }.disabled(mode.recording || mode.finishing).buttonStyle(.bordered).tint(.teal)
         }
-        Picker("Language", selection: $lang) {
-          Text("English").tag("en")
-          Text("Hrvatski").tag("hr")
-        }.pickerStyle(.segmented).disabled(
-          mode.recording || mode.finishing || !mode.current.isEmpty || (mode.active && !mode.ready)
-        )
-        .onChange(of: lang) { _, _ in
-          mode.end()
-          Task { await connect() }
+        Button {
+          showingLanguages = true
+        } label: {
+          HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+              Text("Language").font(.caption).foregroundStyle(.secondary)
+              Text(selected.nativeName).font(.headline).foregroundStyle(.primary)
+            }
+            Spacer(minLength: 8)
+            if selected.englishName != selected.nativeName {
+              Text(selected.englishName).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Image(systemName: "chevron.up.chevron.down")
+              .font(.footnote).foregroundStyle(.secondary)
+          }
+          .padding(.horizontal, 14).padding(.vertical, 10)
+          .background(Color(UIColor.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain).disabled(languageLocked)
+        .sheet(isPresented: $showingLanguages) {
+          LanguagePickerView(selectedCode: $lang)
         }
         HStack {
           Circle().fill(mode.ready ? Color.teal : .secondary).frame(width: 9, height: 9)
           Text(paused ? "Mic paused" : mode.ready ? "Ready to dictate" : mode.note).font(
-            .subheadline.bold())
+            .subheadline.bold()
+          )
           Spacer()
         }
         if mode.active {
           Text(
-            "Tap the mic on your TinyASR keyboard. The mic stays on in the background and discards idle audio."
+            "Tap the mic on your TinyASR keyboard. The mic stays on in the background and discards idle audio. The selected language downloads once (about 30–40 MB) and then works offline."
           )
           .font(.footnote).foregroundStyle(.secondary).frame(
             maxWidth: .infinity, alignment: .leading)
@@ -88,6 +110,11 @@ import SwiftUI
         .disabled(!mode.ready || mode.finishing || !mode.current.isEmpty)
       }.padding(22)
         .task { await connect() }
+        .onChange(of: lang) { _, _ in
+          guard !mode.recording && !mode.finishing && mode.current.isEmpty else { return }
+          mode.end()
+          if !paused { Task { await connect() } }
+        }
         .onChange(of: phase) { _, p in
           if p == .active { Task { await connect() } }
           if p == .background { mode.stopNote() }

@@ -39,7 +39,7 @@ You’ll need a physical iPhone running iOS 17 or newer, a Mac with Xcode 16 or 
    ./prepare.sh
    ```
 
-   The first build needs internet access. The script fetches a pinned version of TinyASR, compiles the Rust library and unpacks both language packs and the voice activity detector.
+   The first build needs internet access. The script fetches a pinned version of TinyASR, compiles the Rust library and unpacks the voice activity detector. Language models are **not** bundled in the app: the app downloads the selected pack (~30–39 MB) from Hugging Face on first use, so the app binary stays small while all 94 languages and script variants from the official TinyASR models remain selectable. The official `en-fa` pack is not in the picker because English is covered by `en-es-it-pt` and Persian by the dedicated `fa` pack.
 
 2. **Configure signing.** Create `Local.xcconfig` next to [Config.xcconfig](Config.xcconfig). Replace the examples with a unique bundle ID and your Apple team ID. Git ignores this file.
 
@@ -52,7 +52,7 @@ You’ll need a physical iPhone running iOS 17 or newer, a Mac with Xcode 16 or 
 
 ## Set up the keyboard
 
-1. Open **TinyASR**, allow microphone access and choose your language.
+1. Open **TinyASR**, allow microphone access and choose your language (tap the **Language** row, search or scroll, tap a language). The app downloads that language pack once and caches it in Application Support; after that the language works offline. Switching to another language with a different pack downloads that pack the same way.
 2. Go to **Settings → General → Keyboard → Keyboards → Add New Keyboard** and choose **TinyASR**.
 3. Open a blank note. Hold the globe key and select **TinyASR**.
 4. Tap the mic at the bottom right of the TinyASR keyboard. Start speaking when you see **Listening…**. Tap **Stop** when you’re done.
@@ -63,8 +63,13 @@ To dictate inside the app, tap **Dictate note**. Tap **Stop** to finish, then **
 
 ## Supported languages
 
-- English
-- Croatian (Hrvatski)
+All languages and script variants in the official TinyASR model collection are listed in the app (94 entries), including:
+
+- English, Spanish, Italian, Portuguese, French, German, Dutch, Swedish, Norwegian Bokmål/Nynorsk, Danish, Icelandic, Afrikaans
+- Polish, Czech, Slovak, Hungarian, Finnish, Estonian, Lithuanian, Latvian, Romanian, Albanian, Slovenian, Croatian, Serbian (Cyrillic and Latin), Bosnian, Bulgarian, Macedonian
+- Russian, Ukrainian, Belarusian, Greek, Turkish, Azerbaijani, Kazakh, Kyrgyz, Uzbek (Latin/Cyrillic), Turkmen, Tatar, Bashkir, Tajik, Mongolian
+- Arabic (standard plus Egyptian, Levantine, Gulf, Iraqi, Maghrebi, Algerian, Tunisian, Libyan, Sudanese, Yemeni, Mauritanian), Hebrew, Persian, Urdu, Hindi, Marathi, Punjabi, Gujarati, Bengali, Assamese, Odia, Sinhala, Tamil, Telugu, Kannada, Malayalam
+- Indonesian, Malay, Vietnamese, Thai, Lao, Khmer, Burmese, Amharic, Georgian, Armenian, Kurdish (Kurmanji/Sorani), Chinese (Simplified/Traditional), Cantonese, Japanese (Kanji/Kana plus Hiragana/Katakana variants), Korean
 
 ## Microphone and privacy
 
@@ -76,7 +81,7 @@ To dictate inside the app, tap **Dictate note**. Tap **Stop** to finish, then **
 
 The app and keyboard exchange commands, live previews and temporary transcripts through a device-only keychain group. The keyboard requests deletion after reading a result. The app also requests deletion after 12 seconds or when a session ends. A crash or device lock can delay cleanup.
 
-The keyboard supports **Allow Full Access**, which grants network capability. The keyboard code uses neither the network nor the clipboard. The app writes to the clipboard when you tap **Copy**.
+The keyboard supports **Allow Full Access**, which grants network capability. The keyboard code uses neither the network nor the clipboard. The app writes to the clipboard when you tap **Copy**. The containing app uses the network only to download the selected language model from Hugging Face; recognition and microphone audio stay on the phone.
 
 ## How the 24-clip test worked
 
@@ -94,7 +99,7 @@ The clips used one synthetic US English voice and deliberately difficult phrases
 
 ## Development and testing
 
-Run `./test.sh` after `./prepare.sh`. It checks microphone gating, model loading, gain limits and transcript updates on the Mac, then builds both iOS targets without signing.
+Run `./test.sh` after `./prepare.sh`. It downloads one test pack (`pl-cs-sk`), checks the language catalog, microphone gating, model loading, gain limits and transcript updates on the Mac, then builds both iOS targets without signing.
 
 The v1.5 keyboard extension passed cross-app tests in the iPhone 14 Pro simulator on iOS 26.5. Text appeared in Settings search before Stop, including after five minutes in the background. The tests also covered Pause, Resume and reconnecting after reopening the app. These changes still need verification on a physical iPhone.
 

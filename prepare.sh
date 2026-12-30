@@ -10,7 +10,7 @@ if [[ ! -d "$src/.git" ]]; then
     git -C "$src" config remote.origin.promisor true
     git -C "$src" config remote.origin.partialclonefilter blob:none
     git -C "$src" sparse-checkout init --no-cone
-    git -C "$src" sparse-checkout set --no-cone /src/ /include/ /Cargo.toml /LICENSE /models/en-es-it-pt.tzf.gz /models/bg-sr-hr-bs-sl-mk.tzf.gz /models/silero_vad.onnx.gz
+    git -C "$src" sparse-checkout set --no-cone /src/ /include/ /Cargo.toml /LICENSE /models/silero_vad.onnx.gz
 fi
 if ! git -C "$src" cat-file -e "$revision^{commit}" 2>/dev/null; then
     git -C "$src" fetch --depth=1 --filter=blob:none origin "$revision"
@@ -20,6 +20,4 @@ git -C "$src" diff --exit-code HEAD -- src include Cargo.toml models
 cargo build --offline --manifest-path "$src/Cargo.toml" --release --features c-api --target aarch64-apple-ios --target-dir "$PWD/.build/target"
 cp .build/target/aarch64-apple-ios/release/libtinyasr.a .
 cp "$src/include/tinyasr.h" Bridge.h
-gzip -dc "$src/models/en-es-it-pt.tzf.gz" >en.tzf
-gzip -dc "$src/models/bg-sr-hr-bs-sl-mk.tzf.gz" >hr.tzf
 gzip -dc "$src/models/silero_vad.onnx.gz" >vad.onnx

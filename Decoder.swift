@@ -23,9 +23,10 @@ final class Decoder {
   var stream: OpaquePointer?
   var committed = ""
   var partial = ""
-  init(_ language: String) throws {
-    guard let file = Bundle.main.path(forResource: language, ofType: "tzf"),
-      let vad = Bundle.main.path(forResource: "vad", ofType: "onnx")
+  init(_ language: String, modelPath: String? = nil, vadPath: String? = nil) throws {
+    guard
+      let file = modelPath ?? Bundle.main.path(forResource: language, ofType: "tzf"),
+      let vad = vadPath ?? Bundle.main.path(forResource: "vad", ofType: "onnx")
     else { throw Failure(message: "Language pack missing.") }
     var err = [CChar](repeating: 0, count: 512)
     model = tinyasr_load_file(file, vad, &err, 512)
