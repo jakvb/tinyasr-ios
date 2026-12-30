@@ -1,79 +1,91 @@
-# TinyVoice
+# TinyASR for iOS — Offline dictation keyboard
 
-An independent iPhone app and keyboard for offline dictation in English and Croatian, powered by [TinyASR](https://github.com/dkaraush/tinyasr). The app appears on your iPhone as **TinyASR**.
+Turn speech into text in **English or Croatian** on your iPhone. Dictate into a text field with the custom keyboard, or watch a live transcript in the app. Speech recognition runs on the phone with [TinyASR](https://github.com/dkaraush/tinyasr). No account, API key or internet connection is needed to dictate.
 
-**In v1.4, opening TinyASR starts the microphone automatically** once you grant permission. There’s no five-minute cutoff. The mic stays active in the background until you pause it or iOS interrupts the session.
+[Watch the 6.4-second demo with sound](docs/dictation.mp4) · [Build on a Mac](#build-on-a-mac) · [Set up the keyboard](#set-up-the-keyboard) · [Privacy](#microphone-and-privacy)
 
 ## Apple Dictation vs. TinyASR
 
-I played the same recording through a Mac speaker twice, once for each English keyboard in the Settings search field on an iPhone 14 Pro.
+[![Apple Dictation heard “Reverse” and “pool” where TinyASR heard “Rebase” and “pull request”. Watch the comparison with sound.](docs/dictation.gif)](docs/dictation.mp4)
 
 | Keyboard | What it typed |
 | --- | --- |
 | Apple Dictation | **Reverse** the feature branch before merging the **pool** |
 | TinyASR | **Rebase** the feature branch before merging the **pull request.** |
 
-[![6.4-second preview comparing the two keyboard transcripts](docs/dictation.gif)](docs/dictation.mp4)
+I played the same synthetic voice recording twice through a Mac speaker. Each English keyboard entered text into the same Settings search field on an iPhone 14 Pro. The video pairs the recording with screenshots from those two runs.
 
-[Watch with sound · MP4 · 6.4 seconds](docs/dictation.mp4)
-
-The video pairs the same synthetic voice recording with screenshots from each run. I picked this sentence from an earlier 24-clip comparison using Apple’s DictationTranscriber API and TinyASR. This demo shows one sentence on the actual keyboards. Results can vary with the voice and recording conditions.
-
-## Dictate with the keyboard
-
-1. After [installing the app](#build-on-a-mac), open TinyASR, allow microphone access and choose **English** or **Hrvatski**.
-2. In **Settings → General → Keyboard → Keyboards → Add New Keyboard**, add **TinyASR**. You only need to do this once.
-3. In a text field, hold the globe key and select **TinyASR**.
-4. Tap the **mic** at the bottom right of the TinyASR keyboard. When it says **Listening…**, speak. Tap **Stop** to insert the text.
-
-The mic on Apple’s keyboard still uses Apple Dictation. Some apps and secure text fields disable third-party keyboards.
-
-### Pause or reconnect
-
-- **Pause** turns off the mic. TinyASR remembers this choice even if you close the app. Tap **Resume** to turn it back on.
-- If the keyboard says **Open TinyASR to reconnect**, open the app. If needed, tap **Reconnect** or **Resume**. When you see **Ready to dictate**, switch back to your text field.
-- If the keyboard reports **No speech detected**, tap the mic to try again.
-
-### Dictate a note in the app
-
-Tap **Dictate note** to see live text. Tap **Stop** to finish or switch apps to end the note. Copy the text before closing TinyASR. **Stop** ends the current dictation. Use **Pause** to turn off the microphone.
-
-## Microphone and privacy
-
-Keeping the microphone ready uses battery and shows the iOS microphone indicator. TinyASR discards idle audio and processes speech on the phone. The app writes to the clipboard only when you tap **Copy**.
-
-The keyboard and app use a device-only keychain group for commands and temporary transcripts. The keyboard requests deletion after reading a result. The app also requests deletion after 12 seconds or when the session ends. A crash or device lock can delay cleanup.
-
-The keyboard supports **Allow Full Access**, which grants network capability. Its code does not use the network or clipboard.
+I chose this sentence because it showed a clear difference in an [earlier test](#how-the-24-clip-test-worked). Only this sentence was retested with both keyboards.
 
 ## Build on a Mac
 
-You need Xcode 16 or newer, a signing team, Git with sparse checkout support, Rust with edition 2024 support and a physical iPhone running iOS 17 or newer.
+This is a community project distributed as source code. The Xcode project is called **TinyVoice**. On your iPhone, look for **TinyASR**.
 
-```sh
-git clone https://github.com/kapunakap/tinyasr-ios.git
-cd tinyasr-ios
-rustup target add aarch64-apple-ios
-./prepare.sh
-```
+You’ll need a physical iPhone running iOS 17 or newer, a Mac with Xcode 16 or newer, an Apple signing team, Git with sparse checkout support, and Rust with edition 2024 support. The included build script targets a physical iPhone.
 
-The script fetches a pinned TinyASR revision, builds the Rust static library and unpacks the two language packs and voice activity detector. These files are ignored by Git. The first build needs internet access. The app runs offline.
+1. **Prepare the speech engine.** In Terminal, run the following commands.
 
-Create a file named `Local.xcconfig` next to `Config.xcconfig` and replace both example values.
+   ```sh
+   git clone https://github.com/kapunakap/tinyasr-ios.git
+   cd tinyasr-ios
+   rustup target add aarch64-apple-ios
+   ./prepare.sh
+   ```
 
-```xcconfig
-APP_ID = com.example.myuniquevoiceapp
-DEVELOPMENT_TEAM = YOUR_TEAM_ID
-```
+   The first build needs internet access. The script fetches a pinned version of TinyASR, compiles the Rust library and unpacks both language packs and the voice activity detector.
 
-Open `TinyVoice.xcodeproj`, select the **TinyVoice** scheme and run it on your iPhone. Both targets use automatic signing and share a keychain access group derived from the app ID. The extension adds the suffix `.dictate`. The bundled static library is for physical devices.
+2. **Configure signing.** Create `Local.xcconfig` next to [Config.xcconfig](Config.xcconfig). Replace the examples with a unique bundle ID and your Apple team ID. Git ignores this file.
 
-## Tests
+   ```xcconfig
+   APP_ID = com.example.myuniquevoiceapp
+   DEVELOPMENT_TEAM = YOUR_TEAM_ID
+   ```
 
-After setup, run `./test.sh` on your Mac. It checks the microphone gate, English and Croatian model loading, gain limits and transcript updates. It also builds the app and extension without signing.
+3. **Install on your iPhone.** Open `TinyVoice.xcodeproj` in Xcode. Select the **TinyVoice** scheme, choose your connected iPhone and click **Run**. Xcode signs the app and keyboard together. The keyboard’s bundle ID ends in `.dictate`.
 
-To check the keyboard on a device, dictate in a blank note. Leave TinyASR in the background for more than five minutes, then dictate another sentence. Check that each sentence appears once. Open TinyASR, tap **Pause** and confirm the mic turns off. Reopen the app to check that it stays paused until you tap **Resume**.
+## Set up the keyboard
+
+1. Open **TinyASR**, allow microphone access and select **English** or **Hrvatski**.
+2. Go to **Settings → General → Keyboard → Keyboards → Add New Keyboard** and choose **TinyASR**.
+3. Open a blank note. Hold the globe key and select **TinyASR**.
+4. Tap the mic at the bottom right of the TinyASR keyboard. When it says **Listening…**, speak. Tap **Stop** to insert the text.
+
+The mic on Apple’s keyboard still starts Apple Dictation. Some apps and secure fields disable third-party keyboards.
+
+To dictate inside the app, tap **Dictate note**. Tap **Stop** to finish, then **Copy** to keep the text. Switching apps ends the current note.
+
+## Microphone and privacy
+
+**Opening TinyASR starts the microphone automatically** once you grant permission. In v1.4, the microphone stays active in the background between dictations with no five-minute cutoff. This uses battery and shows the iOS microphone indicator. TinyASR discards idle audio.
+
+- **Stop** finishes the current dictation. The mic stays ready for the next one.
+- **Pause** turns off the mic. The app remembers this choice until you tap **Resume**.
+- **Open TinyASR to reconnect** means the keyboard can’t reach the app. Reopen TinyASR and tap **Reconnect** or **Resume** if needed. Return to your text field when you see **Ready to dictate**.
+
+The app and keyboard exchange commands and temporary transcripts through a device-only keychain group. The keyboard requests deletion after reading a result. The app also requests deletion after 12 seconds or when a session ends. A crash or device lock can delay cleanup.
+
+The keyboard supports **Allow Full Access**, which grants network capability. The keyboard code uses neither the network nor the clipboard. The app writes to the clipboard when you tap **Copy**.
+
+## How the 24-clip test worked
+
+Before making the demo, I ran 24 synthetic English clips through Apple’s [DictationTranscriber](https://developer.apple.com/documentation/speech/dictationtranscriber) API and the TinyASR streaming decoder on the same iPhone 14 Pro. Both engines read the same WAV files directly. The keyboard demo above uses a different voice and live microphone input.
+
+| Result | Clips |
+| --- | ---: |
+| Fewer word edits with TinyASR | 7 |
+| Fewer word edits with Apple | 3 |
+| Same number of word edits | 14 |
+
+I counted word substitutions, insertions and deletions against the intended sentence. I ignored case and most punctuation and treated common number, unit and contraction variants as equivalent. A tie can include two incorrect transcripts.
+
+The clips used one synthetic US English voice and deliberately difficult phrases. These results describe that small set only. They don’t measure Croatian accuracy or predict which keyboard will work better for your voice.
+
+## Development and testing
+
+Run `./test.sh` after `./prepare.sh`. It checks microphone gating, model loading, gain limits and transcript updates on the Mac, then builds both iOS targets without signing.
+
+For a device check, dictate into a blank note. Leave TinyASR in the background for more than five minutes and dictate again. Each sentence should appear once. Tap **Pause**, reopen the app and check that the mic stays off until you tap **Resume**.
 
 ## License
 
-Apache 2.0. The [upstream library and models](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84) are also distributed under Apache 2.0. This is a community project.
+[Apache 2.0](LICENSE). The [upstream library and models](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84) also use Apache 2.0.
