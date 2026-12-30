@@ -1,6 +1,6 @@
 # TinyASR for iOS — Offline dictation keyboard
 
-Turn speech into text in **English or Croatian** on your iPhone. Dictate into a text field with the custom keyboard, or watch a live transcript in the app. Speech recognition runs on the phone with [TinyASR](https://github.com/dkaraush/tinyasr). No account, API key or internet connection is needed to dictate.
+TinyASR is an open-source AI dictation keyboard for iPhone. Dictate into a text field or follow a live transcript in the app. [TinyASR](https://github.com/dkaraush/tinyasr) processes speech entirely on your phone, so you can dictate offline without a subscription or API key.
 
 [Watch the 6.4-second demo with sound](docs/dictation.mp4) · [Build on a Mac](#build-on-a-mac) · [Set up the keyboard](#set-up-the-keyboard) · [Privacy](#microphone-and-privacy)
 
@@ -45,7 +45,7 @@ You’ll need a physical iPhone running iOS 17 or newer, a Mac with Xcode 16 or 
 
 ## Set up the keyboard
 
-1. Open **TinyASR**, allow microphone access and select **English** or **Hrvatski**.
+1. Open **TinyASR**, allow microphone access and choose your language.
 2. Go to **Settings → General → Keyboard → Keyboards → Add New Keyboard** and choose **TinyASR**.
 3. Open a blank note. Hold the globe key and select **TinyASR**.
 4. Tap the mic at the bottom right of the TinyASR keyboard. When it says **Listening…**, speak. Tap **Stop** to insert the text.
@@ -53,6 +53,11 @@ You’ll need a physical iPhone running iOS 17 or newer, a Mac with Xcode 16 or 
 The mic on Apple’s keyboard still starts Apple Dictation. Some apps and secure fields disable third-party keyboards.
 
 To dictate inside the app, tap **Dictate note**. Tap **Stop** to finish, then **Copy** to keep the text. Switching apps ends the current note.
+
+## Supported languages
+
+- English
+- Croatian (Hrvatski)
 
 ## Microphone and privacy
 
@@ -78,7 +83,7 @@ Before making the demo, I ran 24 synthetic English clips through Apple’s [Dict
 
 I counted word substitutions, insertions and deletions against the intended sentence. I ignored case and most punctuation and treated common number, unit and contraction variants as equivalent. A tie can include two incorrect transcripts.
 
-The clips used one synthetic US English voice and deliberately difficult phrases. These results describe that small set only. They don’t measure Croatian accuracy or predict which keyboard will work better for your voice.
+The clips used one synthetic US English voice and deliberately difficult phrases. These results describe that small set only. Accuracy may vary with your voice, language and recording conditions.
 
 ## Development and testing
 
