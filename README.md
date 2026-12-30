@@ -39,7 +39,7 @@ You’ll need a physical iPhone running iOS 17 or newer, a Mac with Xcode 16 or 
    ./prepare.sh
    ```
 
-   The first build needs internet access. The script fetches a pinned version of TinyASR, compiles the Rust library and unpacks the voice activity detector. Language models are **not** bundled in the app: the app downloads the selected pack (~30–39 MB) from Hugging Face on first use, so the app binary stays small while all 94 languages and script variants from the official TinyASR models remain selectable. The official `en-fa` pack is not in the picker because English is covered by `en-es-it-pt` and Persian by the dedicated `fa` pack.
+   The first build needs internet access. The script fetches a pinned version of TinyASR, compiles the Rust library and unpacks the voice activity detector. Language models are **not** bundled in the app: the app downloads the selected pack (~30–39 MB) from Hugging Face on first use, so the app binary stays small while all 94 languages and script variants from the official TinyASR models remain selectable. Every downloaded pack is verified against the SHA-256 from the official TinyASR manifest before it is unpacked or loaded. The official `en-fa` pack is not in the picker because English is covered by `en-es-it-pt` and Persian by the dedicated `fa` pack.
 
 2. **Configure signing.** Create `Local.xcconfig` next to [Config.xcconfig](Config.xcconfig). Replace the examples with a unique bundle ID and your Apple team ID. Git ignores this file.
 

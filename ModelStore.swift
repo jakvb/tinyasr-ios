@@ -1,15 +1,18 @@
+import CryptoKit
 import Foundation
 import zlib
 
 enum ModelStoreError: LocalizedError {
   case http(Int)
   case missingFile
+  case checksumMismatch
   case decompressFailed
 
   var errorDescription: String? {
     switch self {
     case .http(let status): "Server returned \(status)."
     case .missingFile: "Downloaded file is missing."
+    case .checksumMismatch: "The downloaded model failed its integrity check."
     case .decompressFailed: "Could not unpack the language model."
     }
   }
@@ -89,6 +92,19 @@ actor ModelStore {
       try? fm.removeItem(at: compressed)
       try? fm.removeItem(at: partial)
     }
+
+    guard let expected = TinyLanguageCatalog.packSHA256[pack],
+      let input = try? FileHandle(forReadingFrom: compressed)
+    else { throw ModelStoreError.missingFile }
+    defer { try? input.close() }
+    var hasher = SHA256()
+    while true {
+      let chunk = try input.read(upToCount: 1 << 20) ?? Data()
+      if chunk.isEmpty { break }
+      hasher.update(data: chunk)
+    }
+    let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    guard digest == expected else { throw ModelStoreError.checksumMismatch }
 
     let gz = compressed.path.withCString { gzopen($0, "rb") }
     guard let gz else { throw ModelStoreError.decompressFailed }

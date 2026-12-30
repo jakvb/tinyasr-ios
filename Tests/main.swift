@@ -12,6 +12,7 @@ precondition(TinyLanguageCatalog.byCode["en"] != nil)
 precondition(TinyLanguageCatalog.byCode["zh-Hant"]?.pack == "zh")
 for language in TinyLanguageCatalog.languages {
   precondition(TinyLanguageCatalog.packBytes[language.pack] != nil, "missing size for \(language.pack)")
+  precondition(TinyLanguageCatalog.packSHA256[language.pack]?.count == 64, "missing SHA-256 for \(language.pack)")
   precondition(!language.nativeName.isEmpty && !language.englishName.isEmpty)
 }
 print("Language catalog passed (\(codes.count) languages)")
